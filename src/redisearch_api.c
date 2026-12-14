@@ -160,6 +160,11 @@ const char *RediSearch_IndexGetLanguage(RefManager* rm) {
   return RSLanguage_ToString(DEFAULT_LANGUAGE);
 }
 
+int RediSearch_IndexHasWideSchema(RefManager* rm) {
+  IndexSpec *spec = __RefManager_Get_Object(rm);
+  return (spec->flags & Index_WideSchema) != 0;
+}
+
 int RediSearch_ValidateLanguage(const char *lang) {
   if (!lang || RSLanguage_Find(lang, 0) == RS_LANG_UNSUPPORTED) {
     return REDISEARCH_ERR;

@@ -1779,6 +1779,7 @@ TEST_F(LLApiTest, testWideSchemaFullTextFields) {
   ASSERT_EQ(RediSearch_CreateField(narrow, "t32", RSFLDTYPE_FULLTEXT, RSFLDOPT_NONE),
             RSFIELD_INVALID);
   ASSERT_EQ(((IndexSpec*)__RefManager_Get_Object(narrow))->numFields, numFields);
+  ASSERT_FALSE(RediSearch_IndexHasWideSchema(narrow));
   // A field of another type takes no full-text id, so it is still accepted.
   ASSERT_NE(RediSearch_CreateField(narrow, "tag", RSFLDTYPE_TAG, RSFLDOPT_NONE),
             RSFIELD_INVALID);
@@ -1788,6 +1789,7 @@ TEST_F(LLApiTest, testWideSchemaFullTextFields) {
   RediSearch_IndexOptionsSetFlags(options, RSIDXOPT_WIDE_SCHEMA);
   RSIndex* wide = RediSearch_CreateIndex("wide", options);
   RediSearch_FreeIndexOptions(options);
+  ASSERT_TRUE(RediSearch_IndexHasWideSchema(wide));
   for (size_t i = 0; i < SPEC_MAX_FIELD_ID; i++) {
     snprintf(name, sizeof(name), "t%zu", i);
     ASSERT_NE(RediSearch_CreateField(wide, name, RSFLDTYPE_FULLTEXT, RSFLDOPT_NONE),
