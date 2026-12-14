@@ -1762,3 +1762,49 @@ TEST_F(LLApiTest, testThreadExitReleasesAHeldLock) {
   ASSERT_EQ(0, pthread_rwlock_trywrlock(&RWLock));
   pthread_rwlock_unlock(&RWLock);
 }
+
+// A 33rd full-text field needs the wide schema encoding: an index created
+// without RSIDXOPT_WIDE_SCHEMA refuses it (and leaves its schema as it was),
+// and one created with it indexes and finds a document on its last field.
+TEST_F(LLApiTest, testWideSchemaFullTextFields) {
+  char name[32];
+
+  RSIndex* narrow = RediSearch_CreateIndex("narrow", NULL);
+  for (int i = 0; i < 32; i++) {
+    snprintf(name, sizeof(name), "t%d", i);
+    ASSERT_NE(RediSearch_CreateField(narrow, name, RSFLDTYPE_FULLTEXT, RSFLDOPT_NONE),
+              RSFIELD_INVALID);
+  }
+  size_t numFields = ((IndexSpec*)__RefManager_Get_Object(narrow))->numFields;
+  ASSERT_EQ(RediSearch_CreateField(narrow, "t32", RSFLDTYPE_FULLTEXT, RSFLDOPT_NONE),
+            RSFIELD_INVALID);
+  ASSERT_EQ(((IndexSpec*)__RefManager_Get_Object(narrow))->numFields, numFields);
+  // A field of another type takes no full-text id, so it is still accepted.
+  ASSERT_NE(RediSearch_CreateField(narrow, "tag", RSFLDTYPE_TAG, RSFLDOPT_NONE),
+            RSFIELD_INVALID);
+  RediSearch_DropIndex(narrow);
+
+  RSIndexOptions* options = RediSearch_CreateIndexOptions();
+  RediSearch_IndexOptionsSetFlags(options, RSIDXOPT_WIDE_SCHEMA);
+  RSIndex* wide = RediSearch_CreateIndex("wide", options);
+  RediSearch_FreeIndexOptions(options);
+  for (size_t i = 0; i < SPEC_MAX_FIELD_ID; i++) {
+    snprintf(name, sizeof(name), "t%zu", i);
+    ASSERT_NE(RediSearch_CreateField(wide, name, RSFLDTYPE_FULLTEXT, RSFLDOPT_NONE),
+              RSFIELD_INVALID);
+  }
+  ASSERT_EQ(RediSearch_CreateField(wide, "over", RSFLDTYPE_FULLTEXT, RSFLDOPT_NONE),
+            RSFIELD_INVALID);
+
+  snprintf(name, sizeof(name), "t%zu", SPEC_MAX_FIELD_ID - 1);
+  RSDoc* d = RediSearch_CreateDocument(DOCID1, strlen(DOCID1), 1.0, NULL);
+  RediSearch_DocumentAddFieldCString(d, "t0", "first", RSFLDTYPE_DEFAULT);
+  RediSearch_DocumentAddFieldCString(d, name, "last", RSFLDTYPE_DEFAULT);
+  RediSearch_SpecAddDocument(wide, d);
+
+  ASSERT_EQ(search(wide, RediSearch_CreateTokenNode(wide, name, "last")),
+            std::vector<std::string>{DOCID1});
+  ASSERT_TRUE(search(wide, RediSearch_CreateTokenNode(wide, name, "first")).empty());
+  ASSERT_TRUE(search(wide, RediSearch_CreateTokenNode(wide, "t0", "last")).empty());
+  RediSearch_DropIndex(wide);
+}

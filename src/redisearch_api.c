@@ -66,6 +66,9 @@ RefManager* RediSearch_CreateIndex(const char* name, const RSIndexOptions* optio
   if (options->flags & RSIDXOPT_DOCTBLSIZE_UNLIMITED) {
     spec->docs.maxSize = DOCID_MAX;
   }
+  if (options->flags & RSIDXOPT_WIDE_SCHEMA) {
+    spec->flags |= Index_WideSchema;
+  }
   if (options->gcPolicy != GC_POLICY_NONE) {
     IndexSpec_StartGCFromSpec(spec->own_ref, spec, options->gcPolicy);
   }
@@ -169,6 +172,21 @@ RSFieldID RediSearch_CreateField(RefManager* rm, const char* name, unsigned type
   RS_LOG_ASSERT(types, "types should not be RSFLDTYPE_DEFAULT");
   RWLOCK_ACQUIRE_WRITE();
   IndexSpec *sp = __RefManager_Get_Object(rm);
+
+  // Refuse a full-text field the index cannot encode before creating anything,
+  // so the spec is left as it was: past SPEC_MAX_FIELD_ID, or past
+  // SPEC_WIDEFIELD_THRESHOLD in an index created without RSIDXOPT_WIDE_SCHEMA
+  // (its encoder holds a 32-bit field mask, and the first document with such a
+  // field would abort the process).
+  if (types & RSFLDTYPE_FULLTEXT) {
+    size_t nextTxtId = array_len(sp->fieldIdToIndex);
+    if (nextTxtId >= SPEC_MAX_FIELD_ID ||
+        (nextTxtId >= SPEC_WIDEFIELD_THRESHOLD && (sp->flags & Index_StoreFieldFlags) &&
+         !(sp->flags & Index_WideSchema))) {
+      RWLOCK_RELEASE();
+      return RSFIELD_INVALID;
+    }
+  }
 
   // TODO: add a function which can take both path and name
   FieldSpec* fs = IndexSpec_CreateField(sp, name, NULL);
