@@ -252,6 +252,9 @@ MODULE_API_FUNC(void, RediSearch_StopwordsList_Free)(char **list, size_t size);
 MODULE_API_FUNC(char **, RediSearch_IndexGetStopwords)(RSIndex*, size_t*);
 MODULE_API_FUNC(double, RediSearch_IndexGetScore)(RSIndex*);
 MODULE_API_FUNC(const char *, RediSearch_IndexGetLanguage)(RSIndex*);
+// Whether the index has the wide schema encoding (RSIDXOPT_WIDE_SCHEMA), so it can
+// take full-text fields past the 32nd.
+MODULE_API_FUNC(int, RediSearch_IndexHasWideSchema)(RSIndex*);
 
 /**
  * Create a new field in the index
@@ -599,6 +602,7 @@ MODULE_API_FUNC(void, RediSearch_IndexInfoFree)(RSIdxInfo *info);
   X(StopwordsList_Free)              \
   X(IndexGetScore)                   \
   X(IndexGetLanguage)                \
+  X(IndexHasWideSchema)              \
   X(CreateField)                     \
   X(TextFieldSetWeight)              \
   X(TagFieldSetSeparator)            \
