@@ -89,6 +89,12 @@ typedef int (*RSGetValueCallback)(void* ctx, const char* fieldName, const void* 
 MODULE_API_FUNC(int, RediSearch_GetCApiVersion)();
 
 #define RSIDXOPT_DOCTBLSIZE_UNLIMITED 0x01
+// Create the index with the wide schema encoding, so it can hold more than 32
+// full-text fields (up to SPEC_MAX_FIELD_ID). FT.CREATE picks it on its own when
+// a new index declares that many; an index must have it from its creation,
+// because the inverted indexes it has already written use the narrow encoding.
+// Without it, RediSearch_CreateField refuses a 33rd full-text field.
+#define RSIDXOPT_WIDE_SCHEMA 0x02
 
 #define GC_POLICY_NONE -1
 #define GC_POLICY_FORK 0
